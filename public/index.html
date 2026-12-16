@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Media & File Gateway</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    section { margin-bottom: 2.5rem; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; }
+    h2 { margin-top: 0; }
+    .media-item { cursor: pointer; padding: .4rem .6rem; border-radius: 4px; }
+    .media-item:hover { background: #f0f0f0; }
+    .media-item.active { background: #d0e7ff; }
+    video, audio { width: 100%; margin-top: .5rem; }
+    ul { list-style: none; padding: 0; }
+    label { display: flex; gap: .5rem; align-items: center; padding: .3rem 0; }
+    button { padding: .6rem 1.2rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Media &amp; File Gateway</h1>
+
+  <section id="player-section">
+    <h2>🎬 Плеер</h2>
+    <ul id="media-list"></ul>
+    <div id="player-holder"></div>
+  </section>
+
+  <section id="archive-section">
+    <h2>🗜️ Архиватор</h2>
+    <form id="archive-form" method="GET" action="/api/archive">
+      <ul id="files-list"></ul>
+      <button type="submit">Скачать ZIP</button>
+    </form>
+  </section>
+
+  <script>
+    const fmtSize = (bytes) => {
+      if (bytes < 1024) return `${bytes} Б`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+      return `${(bytes / 1024 / 1024).toFixed(2)} МБ`;
+    };
+
+    async function loadMedia() {
+      const res = await fetch('/api/media');
+      const media = await res.json();
+      const list = document.getElementById('media-list');
+      const holder = document.getElementById('player-holder');
+
+      media.forEach((item) => {
+        const li = document.createElement('li');
+        li.className = 'media-item';
+        li.textContent = `${item.name} (${fmtSize(item.size)})`;
+        li.onclick = () => {
+          document.querySelectorAll('.media-item').forEach((el) => el.classList.remove('active'));
+          li.classList.add('active');
+          holder.innerHTML = '';
+          const ext = item.name.split('.').pop().toLowerCase();
+          const src = `/api/stream/${encodeURIComponent(item.name)}`;
+          const el = document.createElement(ext === 'mp3' || ext === 'wav' || ext === 'ogg' ? 'audio' : 'video');
+          el.controls = true;
+          el.src = src;
+          holder.appendChild(el);
+          el.play().catch(() => {});
+        };
+        list.appendChild(li);
+      });
+    }
+
+    async function loadFiles() {
+      const res = await fetch('/api/files');
+      const files = await res.json();
+      const list = document.getElementById('files-list');
+
+      files.forEach((f) => {
+        const li = document.createElement('li');
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.name = 'files';
+        cb.value = f.name;
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(`${f.name} — ${fmtSize(f.size)}`));
+        li.appendChild(label);
+        list.appendChild(li);
+      });
+    }
+
+    loadMedia();
+    loadFiles();
+  </script>
+</body>
+</html>
